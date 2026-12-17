@@ -261,6 +261,63 @@
                 margin: 0;
             }
 
+        .m-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .qr-box {
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .m-qr {
+            display: block;
+            width: 96px;
+            height: 96px;
+            background: #fff;
+            padding: 6px;
+            border-radius: 10px;
+        }
+
+        .qr-tools {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            display: flex;
+            gap: 4px;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+
+        .qr-box:hover .qr-tools, .qr-box:focus-within .qr-tools {
+            opacity: 1;
+        }
+
+        @media (hover: none) {
+            .qr-tools {
+                opacity: 1;
+            }
+        }
+
+        button.qr-tool {
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            border-radius: 8px;
+            background: rgba(15, 23, 42, 0.85);
+            box-shadow: none;
+            font-size: 14px;
+        }
+
+            button.qr-tool:hover:not(:disabled) {
+                background: var(--primary);
+                transform: none;
+                box-shadow: none;
+            }
+
         .check {
             display: flex;
             align-items: center;
@@ -403,8 +460,19 @@
         </section>
 
         <section id="memberCard" class="card hidden">
-            <h2 id="mName" style="margin:0 0 4px"></h2>
-            <p id="mPhone" style="color:var(--muted); margin:0 0 12px"></p>
+            <div class="m-head">
+                <div>
+                    <h2 id="mName" style="margin:0 0 4px"></h2>
+                    <p id="mPhone" style="color:var(--muted); margin:0 0 12px"></p>
+                </div>
+                <div id="qrBox" class="qr-box hidden">
+                    <img id="mQr" class="m-qr" alt="رمز QR للعضو">
+                    <div class="qr-tools">
+                        <button id="qrDownloadBtn" class="qr-tool" title="تحميل الصورة" aria-label="تحميل الصورة">⬇</button>
+                        <button id="qrShareBtn" class="qr-tool hidden" title="مشاركة" aria-label="مشاركة">📤</button>
+                    </div>
+                </div>
+            </div>
             <div id="mBadge" class="badge"></div>
             <div id="mRows"></div>
             <p id="mNote" class="note hidden"></p>
@@ -449,6 +517,7 @@
         let plans = [], coaches = [], current = null, renewSub = null, searchTimer = null, flashTimer = null;
         let currentFilter = 'ALL';
         let lastSearchResults = [];
+        let qrBlob = null, qrUrl = null, qrMemberId = null;
         if (!getToken()) { window.location.href = 'index.html'; }
 
         function el(tag, cls, text) {
@@ -622,13 +691,64 @@
             $('renewBtn').disabled = !!s.hasWaitingRenewal || !s.isActive;
         }
 
+        function clearQr() {
+            if (qrUrl) { URL.revokeObjectURL(qrUrl); qrUrl = null; }
+            qrBlob = null;
+            qrMemberId = null;
+            $('mQr').removeAttribute('src');
+            $('qrBox').classList.add('hidden');
+        }
+
+        function qrFile() {
+            return new File([qrBlob], 'member-' + qrMemberId + '.png', { type: 'image/png' });
+        }
+
+        function canShare() {
+            try { return !!(navigator.canShare && navigator.canShare({ files: [qrFile()] })); }
+            catch (e) { return false; }
+        }
+
+        async function loadQr(id) {
+            try {
+                const res = await fetch('/api/Members/' + id + '/qr', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+                if (res.status === 401) { sessionStorage.removeItem('jwt'); window.location.href = 'index.html'; return; }
+                if (!res.ok) { return; }
+                const blob = await res.blob();
+                if (!current || current.id !== id) { return; }
+                qrBlob = blob;
+                qrMemberId = id;
+                qrUrl = URL.createObjectURL(blob);
+                $('mQr').src = qrUrl;
+                $('qrBox').classList.remove('hidden');
+                $('qrShareBtn').classList.toggle('hidden', !canShare());
+            } catch (err) {
+                console.error('qr failed:', err);
+            }
+        }
+
+        function downloadQr() {
+            const a = document.createElement('a');
+            a.href = qrUrl;
+            a.download = 'member-' + qrMemberId + '.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
+
+        async function shareQr() {
+            try { await navigator.share({ files: [qrFile()], title: 'رمز الدخول' }); }
+            catch (e) { /* the share sheet was closed */ }
+        }
+
         async function openMember(id) {
             try {
                 current = await call('/api/Members/' + id + '/summary');
                 renewSub = null;
                 lockRenew(false);
                 closePanels();
+                if (qrMemberId !== current.id) { clearQr(); }
                 renderCard();
+                if (qrMemberId !== current.id) { loadQr(current.id); }
             } catch (err) {
                 if (err.message !== 'LOGIN') { flash('تعذر تحميل بيانات العضو', 'error'); }
             }
@@ -748,6 +868,8 @@
                 doSearch();
             });
         });
+        $('qrDownloadBtn').addEventListener('click', downloadQr);
+        $('qrShareBtn').addEventListener('click', shareQr);
 
         loadLists();
     </script>

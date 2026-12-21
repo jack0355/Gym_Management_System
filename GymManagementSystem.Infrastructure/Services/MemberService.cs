@@ -86,15 +86,24 @@ public class MemberService
             .OrderByDescending(s => s.EndDate)
             .ToListAsync();
 
+        var lastEnds = await _db.Subscriptions.AsNoTracking()
+            .Where(s => memberIds.Contains(s.MemberId) && s.EndDate < today)
+            .GroupBy(s => s.MemberId)
+            .Select(g => new { MemberId = g.Key, LastEnd = g.Max(s => s.EndDate) })
+            .ToDictionaryAsync(x => x.MemberId, x => x.LastEnd);
+
         var result = new List<MemberListItem>();
         foreach (var m in members)
         {
             var sub = activeSubs.FirstOrDefault(s => s.MemberId == m.Id);
             var paid = sub?.Payments.Sum(p => p.Amount) ?? 0m;
+            var owed = sub is null ? 0m : Math.Max(0m, sub.PriceCharged - paid);
             var colour = CheckInRules.Decide(m.IsActive, sub, paid, sub?.Plan.DurationInDays ?? 0, today).ToString();
             if (byStatus && colour != wanted) continue;
-            result.Add(new MemberListItem(m.Id, m.FullName, m.Phone, m.IsActive, colour));
-            
+            DateOnly? endDate = sub?.EndDate;
+            if (sub is null && lastEnds.TryGetValue(m.Id, out var lastEnd)) { endDate = lastEnd; }
+            result.Add(new MemberListItem(m.Id, m.FullName, m.Phone, m.IsActive, colour, endDate, owed));
+
         }
         return result;
     }

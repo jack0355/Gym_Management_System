@@ -658,6 +658,19 @@
             return 'مرحباً ' + first + '، تذكير من النادي: ' + parts.join('، ') + '. بانتظارك 💪';
         }
 
+        const RECENT_EXPIRED_DAYS = 30;
+        function daysSince(iso) {
+            const end = new Date(iso + 'T00:00:00');
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            return Math.round((now - end) / 86400000);
+        }
+
+        function expiredText(m) {
+            const first = m.fullName.split(' ')[0];
+            return 'مرحباً ' + first + '، اشتقنا لك في النادي 🌟 انتهى اشتراكك يوم ' + fmt(m.endDate) +
+                '، ويسعدنا عودتك متى ما أحببت.';
+        }
 
         function renderSearchResults() {
             const box = $('results');
@@ -678,12 +691,19 @@
                 b.appendChild(nameSpan);
                 b.appendChild(el('small', '', m.phone));
                 b.addEventListener('click', function () { openMember(m.id); });
-                box.appendChild(b);
+                row.appendChild(b);
 
-                const wa = m.status === 'Yellow' ? waNumber(m.phone) : null;
+                let text = null;
+                if (m.status === 'Yellow') {
+                    text = reminderText(m);
+                } else if (m.status === 'Red' && m.isActive && m.endDate) {
+                    const d = daysSince(m.endDate);
+                    if (d > 0 && d <= RECENT_EXPIRED_DAYS) { text = expiredText(m); }
+                }
+                const wa = text ? waNumber(m.phone) : null;
                 if (wa) {
                     const a = el('a', 'wa-btn', '💬');
-                    a.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(reminderText(m));
+                    a.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(text);
                     a.target = '_blank';
                     a.rel = 'noopener';
                     a.title = 'إرسال تذكير واتساب';

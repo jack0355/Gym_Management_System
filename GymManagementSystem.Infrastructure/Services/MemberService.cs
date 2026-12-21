@@ -94,7 +94,7 @@ public class MemberService
             var colour = CheckInRules.Decide(m.IsActive, sub, paid, sub?.Plan.DurationInDays ?? 0, today).ToString();
             if (byStatus && colour != wanted) continue;
             result.Add(new MemberListItem(m.Id, m.FullName, m.Phone, m.IsActive, colour));
-            
+
         }
         return result;
     }
@@ -119,9 +119,24 @@ public class MemberService
 
         var waiting = await _db.Subscriptions.AnyAsync(s => s.MemberId == id && s.StartDate > today);
 
+        LastSubscriptionInfo? last = null;
+        if (sub is null)
+        {
+            var prev = await _db.Subscriptions.AsNoTracking()
+                .Include(s => s.Plan).Include(s => s.Payments)
+        .Where(s => s.MemberId == id && s.EndDate < today)
+        .OrderByDescending(s => s.EndDate)
+        .FirstOrDefaultAsync();
+            if (prev is not null)
+            {
+                var prevPaid = prev.Payments.Sum(p => p.Amount);
+                last = new LastSubscriptionInfo(prev.Plan.Name, prev.StartDate, prev.EndDate,
+                    prev.PriceCharged, Math.Max(0m, prev.PriceCharged - prevPaid));
+            }
+        }
 
         return new MemberSummary(member.Id, member.FullName, member.Phone, member.IsActive, status,
         sub?.Id, sub?.Plan.Name, sub?.Plan.DurationInDays, sub?.Coach?.Name, sub?.WithProgram ?? false,
-        sub?.StartDate, sub?.EndDate, sub?.PriceCharged, owed, waiting);
+        sub?.StartDate, sub?.EndDate, sub?.PriceCharged, owed, waiting, last);
     }
 }

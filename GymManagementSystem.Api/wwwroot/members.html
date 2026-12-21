@@ -735,6 +735,18 @@
                 addRow('السعر', s.priceCharged + ' ل.س');
                 addRow('المتبقي', s.amountOwed + ' ل.س');
             }
+
+            else if (s.lastSubscription) {
+                const l = s.lastSubscription;
+                addRow('آخر اشتراك', l.planName);
+                addRow('من', fmt(l.startDate));
+                addRow('انتهى في', fmt(l.endDate));
+                addRow('منذ', daysSince(l.endDate) + ' يوم');
+                addRow('المتبقي', l.amountOwed + ' ل.س');
+            } else {
+                addRow('الاشتراك', 'لم يشترك بعد');
+            }
+
             $('mNote').classList.toggle('hidden', !s.hasWaitingRenewal);
             $('mNote').textContent = s.hasWaitingRenewal ? 'يوجد تجديد قادم لهذا العضو' : '';
 

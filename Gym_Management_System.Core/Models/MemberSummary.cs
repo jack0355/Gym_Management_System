@@ -9,5 +9,5 @@ namespace GymManagementSystem.Core.Models
 {
     public record MemberSummary(int Id, string FullName, string phone, bool IsActive,
         CheckInResult Status, int? SubscriptionId, string? PlanName, int? PlanDays, string? CoachName, bool WithProgram,
-        DateOnly? StartDate, DateOnly? EndDate, decimal? PriceCharged, decimal AmountOwed, bool HasWaitingRenewal);
+        DateOnly? StartDate, DateOnly? EndDate, decimal? PriceCharged, decimal AmountOwed, bool HasWaitingRenewal, LastSubscriptionInfo? LastSubcription = null);
 }

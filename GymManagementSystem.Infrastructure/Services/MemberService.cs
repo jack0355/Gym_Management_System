@@ -94,7 +94,7 @@ public class MemberService
             var colour = CheckInRules.Decide(m.IsActive, sub, paid, sub?.Plan.DurationInDays ?? 0, today).ToString();
             if (byStatus && colour != wanted) continue;
             result.Add(new MemberListItem(m.Id, m.FullName, m.Phone, m.IsActive, colour));
-            if (result.Count == 50) break;
+            
         }
         return result;
     }

@@ -732,6 +732,16 @@
             $('rMsg').textContent = '';
         }
 
+        function payTarget() {
+            if (current.subscriptionId) {
+                return { id: current.subscriptionId, owed: current.amountOwed };
+            }
+            if (current.lastSubscription) {
+                return { id: current.lastSubscription.subscriptionId, owed: current.lastSubscription.amountOwed };
+            }
+            return null
+        }
+
         function renderCard() {
             const s = current;
             $('memberCard').classList.remove('hidden');
@@ -771,7 +781,8 @@
             $('mNote').classList.toggle('hidden', !s.hasWaitingRenewal);
             $('mNote').textContent = s.hasWaitingRenewal ? 'يوجد تجديد قادم لهذا العضو' : '';
 
-            $('payBtn').disabled = !(s.subscriptionId && s.amountOwed > 0);
+            const t = payTarget();
+            $('payBtn').disabled = !(t && t.owed > 0);
             $('renewBtn').disabled = !!s.hasWaitingRenewal || !s.isActive;
         }
 
@@ -843,8 +854,9 @@
             if (amount <= 0) { setMsg('payMsg', 'أدخل مبلغاً صحيحاً', 'error'); return; }
             $('payConfirm').disabled = true;
             try {
-                await call('/api/Payments', 'POST', { subscriptionId: current.subscriptionId, amount: amount, note: null });
-                await openMember(current.id);
+                const t = payTarget();
+                if (!t) { return; }
+                await call('/api/Payments', 'POST', { subscriptionId: t.id, amount: amount, note: null });                await openMember(current.id);
                 flash('تم تسجيل الدفعة', 'ok');
             } catch (err) {
                 if (err.message === 'LOGIN') { return; }
@@ -927,7 +939,7 @@
         });
         $('payBtn').addEventListener('click', function () {
             closePanels();
-            $('payAmount').value = current.amountOwed;
+            $('payAmount').value = payTarget().owed;
             $('payPanel').classList.remove('hidden');
             $('payAmount').focus();
         });

@@ -139,7 +139,7 @@ public class MemberService
             if (prev is not null)
             {
                 var prevPaid = prev.Payments.Sum(p => p.Amount);
-                last = new LastSubscriptionInfo(prev.Plan.Name, prev.StartDate, prev.EndDate,
+                last = new LastSubscriptionInfo(prev.Id, prev.Plan.Name, prev.StartDate, prev.EndDate,
                     prev.PriceCharged, Math.Max(0m, prev.PriceCharged - prevPaid));
             }
         }

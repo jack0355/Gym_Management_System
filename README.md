@@ -7,6 +7,9 @@ A production-ready, full-stack membership and QR check-in system built for real-
 *   *Credentials provided upon request.*
 
 ## ✨ Key Features
+*   **Member QR on the card:** the owner can download or share each member's QR image straight from the member card.
+*   **WhatsApp reminders:** one-tap click-to-chat messages for members who owe money or end within 5 days, and a polite "we miss you" message for members who expired in the last 30 days. Syrian numbers are normalised to the `963` format.
+*   **Member history on the card:** when a member has no active subscription, the card shows their last plan, dates, days since it ended, and any remaining balance.
 *   **QR Check-in:** Green = valid and paid, Yellow = payment due or ending within 5 days, Red = no valid subscription.
 *   **Offline Member Scanning:** Members only need a static photo of their QR code (no app or internet required for them). Staff scans it using the web app.
 *   **Smart Subscription Rules:** Late renewals keep the original cycle. Overpayments are refused. `PriceCharged` is locked at the time of sale to prevent history rewriting.
@@ -57,9 +60,22 @@ Strictly layered following Clean Architecture principles: `Api → Infrastructur
 *   **Foreign Keys use `Restrict`:** A member or plan cannot be deleted if they have payment history, protecting the gym's financial data.
 
 ## 🧪 Testing
-- **Unit Tests:** The core business logic, including the Check-In color rules (Green/Yellow/Red) and Member search filtering, is fully covered by automated tests.
+- **Unit Tests:** the check-in color rules (Green/Yellow/Red), member search filtering, and the subscription date rules: first subscription, the 7-day late-renewal boundary (day 7 keeps the cycle, day 8 resets to today), the daily-pass reset, and refusing a second waiting renewal.
 - **Frameworks:** xUnit and Entity Framework Core In-Memory Database.
 - **Run Locally:** Execute `dotnet test` in the terminal to run the test suite.
+
+## ⚠️ Known Limitations
+Honest notes on what this project does not do (yet):
+*   **No token revocation:** a JWT stays valid for up to 12 hours even if the user is deleted afterwards.
+*   **Login timing:** a missing username skips the password hash, so response time can reveal which usernames exist.
+*   **No payment reversal:** a wrong payment can't be voided in the app; it needs a manual database fix.
+*   **Concurrent payments:** two simultaneous requests could together exceed the amount owed (no row lock on payments).
+*   **Owner-only registration:** coaches can scan and view check-in history, but only the owner registers members and sells subscriptions.
+*   **No QR regeneration:** if a member's QR image leaks, there is no endpoint to issue a new token.
+*   **Clock:** the gym timezone is a fixed UTC+3 offset, and the date rules read the system clock directly (tests build dates relative to today).
+*   **WhatsApp reminders are click-to-send:** the app prepares the message and number; the owner presses send. Nothing is sent automatically.
+*   **Free hosting:** cold starts after inactivity, and no automatic database backups.
+
 
 ## 💻 Running Locally (Docker)
 The easiest way to run this project is via Docker.

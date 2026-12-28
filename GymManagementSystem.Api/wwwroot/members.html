@@ -165,6 +165,88 @@
                 box-shadow: none !important;
             }
 
+            button.bell-btn {
+                width: auto;
+                padding: 8px 14px;
+                position: relative;
+                font-size: 1.1rem;
+            }
+
+        .bell-count {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            min-width: 20px;
+            height: 20px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: var(--red);
+            color: #fff;
+            font-size: .75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, .5);
+            z-index: 200;
+        }
+
+        .drawer {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: min(360px, 90vw);
+            background: var(--surface);
+            border-inline-end: 1px solid var(--border);
+            z-index: 201;
+            padding: 20px 16px;
+            overflow-y: auto;
+            transform: translateX(-105%);
+            transition: var(--transition);
+        }
+
+            .drawer.open {
+                transform: translateX(0);
+            }
+
+        .drawer-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-block-end: 16px;
+        }
+
+        button.drawer-close {
+            width: auto;
+            padding: 6px 12px;
+        }
+
+        .reminder-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            margin-block-end: 8px;
+        }
+
+            .reminder-item .info {
+                flex: 1;
+                min-width: 0;
+                cursor: pointer;
+            }
+
+            .reminder-item small {
+                color: var(--muted);
+                display: block;
+            }
+
 
         label {
             display: block;
@@ -456,6 +538,10 @@
 
 
         <nav class="header-actions">
+            <button id="bellBtn" class="ghost bell-btn" type="button" aria-label="التذكيرات">
+                🔔
+                <span id="bellCount" class="bell-count hidden">0</span>
+            </button>
             <a href="index.html" class="header-btn nav-history-btn">
                 🛡️ بوابة الفحص
             </a>
@@ -533,6 +619,17 @@
             <button id="renewConfirm">تأكيد التجديد</button>
         </section>
     </main>
+
+    <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+    <aside id="drawer" class="drawer">
+        <div class="drawer-head">
+            <strong>تذكيرات اليوم</strong>
+            <button id="drawerClose" class="ghost drawer-close" type="button">✕</button>
+        </div>
+        <div id="drawerList"></div>
+    </aside>
+
+
 
     <script>
         const $ = id => document.getElementById(id);
@@ -612,6 +709,78 @@
             return res.json();
         }
 
+        let reminders = [];
+
+        function reminderLabel(m) {
+            if (m.status === 'Yellow') {
+                return m.amountOwed > 0 ? 'يجب الدفع: ' + m.amountOwed + ' ل.س' : 'ينتهي يوم ' + fmt(m.endDate);
+            }
+            return 'انتهى منذ ' + daysSince(m.endDate) + ' يوم';
+        }
+
+        async function loadReminders() {
+            try {
+                const lists = await Promise.all([
+                    call('/api/Members/search?q=&status=Yellow'),
+                    call('/api/Members/search?q=&status=Red')
+                ]);
+                reminders = [];
+                lists[0].concat(lists[1]).forEach(function (m) {
+                    const text = reminderFor(m);
+                    const wa = text ? waNumber(m.phone) : null;
+                    if (wa) { reminders.push({ m: m, text: text, wa: wa }); }
+                });
+                updateBell();
+            } catch (err) {
+                if (err.message !== 'LOGIN') { console.error('reminders failed:', err); }
+            }
+        }
+
+        function updateBell() {
+            $('bellCount').textContent = reminders.length;
+            $('bellCount').classList.toggle('hidden', reminders.length === 0);
+        }
+
+        function renderDrawer() {
+            const box = $('drawerList');
+            box.innerHTML = '';
+            if (!reminders.length) { box.appendChild(el('p', 'note', 'لا توجد تذكيرات الآن')); return; }
+            reminders.forEach(function (r) {
+                const item = el('div', 'reminder-item');
+                const info = el('div', 'info');
+                const name = el('strong', '', r.m.fullName);
+                const dot = document.createElement('span');
+                dot.className = 'status-dot dot-' + r.m.status;
+                name.appendChild(dot);
+                info.appendChild(name);
+                info.appendChild(el('small', '', reminderLabel(r.m)));
+                info.addEventListener('click', function () { openMember(r.m.id); closeDrawer(); });
+                item.appendChild(info);
+                item.appendChild(waLink(r.wa, r.text));
+                box.appendChild(item);
+            });
+        }
+
+        function openDrawer() {
+            renderDrawer();
+            $('drawerBackdrop').classList.remove('hidden');
+            $('drawer').classList.add('open');
+            loadReminders().then(renderDrawer);
+        }
+
+        function closeDrawer() {
+            $('drawer').classList.remove('open');
+            $('drawerBackdrop').classList.add('hidden');
+        }
+
+        $('bellBtn').addEventListener('click', openDrawer);
+        $('drawerClose').addEventListener('click', closeDrawer);
+        $('drawerBackdrop').addEventListener('click', closeDrawer);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeDrawer(); } });
+
+        loadReminders();
+
+
         async function loadLists() {
             try {
                 plans = await call('/api/Plans');
@@ -673,6 +842,24 @@
                 '، ويسعدنا عودتك متى ما أحببت.';
         }
 
+        function reminderFor(m) {
+            if (m.status === 'Yellow') { return reminderText(m); }
+            if (m.status === 'Red' && m.isActive && m.endDate) {
+                const d = daysSince(m.endDate);
+                if (d > 0 && d <= RECENT_EXPIRED_DAYS) { return expiredText(m); }
+            }
+            return null;
+        }
+
+        function waLink(wa, text) {
+            const a = el('a', 'wa-btn', '💬');
+            a.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(text);
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.title = 'إرسال تذكير واتساب';
+            return a;
+        }
+
         function renderSearchResults() {
             const box = $('results');
             box.innerHTML = '';
@@ -694,22 +881,9 @@
                 b.addEventListener('click', function () { openMember(m.id); });
                 row.appendChild(b);
 
-                let text = null;
-                if (m.status === 'Yellow') {
-                    text = reminderText(m);
-                } else if (m.status === 'Red' && m.isActive && m.endDate) {
-                    const d = daysSince(m.endDate);
-                    if (d > 0 && d <= RECENT_EXPIRED_DAYS) { text = expiredText(m); }
-                }
+                const text = reminderFor(m);
                 const wa = text ? waNumber(m.phone) : null;
-                if (wa) {
-                    const a = el('a', 'wa-btn', '💬');
-                    a.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(text);
-                    a.target = '_blank';
-                    a.rel = 'noopener';
-                    a.title = 'إرسال تذكير واتساب';
-                    row.appendChild(a);
-                }
+                if (wa) { row.appendChild(waLink(wa, text)); }
                 box.appendChild(row);
             });
         }
@@ -856,7 +1030,7 @@
             try {
                 const t = payTarget();
                 if (!t) { return; }
-                await call('/api/Payments', 'POST', { subscriptionId: t.id, amount: amount, note: null });                await openMember(current.id);
+                await call('/api/Payments', 'POST', { subscriptionId: t.id, amount: amount, note: null }); await openMember(current.id);
                 flash('تم تسجيل الدفعة', 'ok');
             } catch (err) {
                 if (err.message === 'LOGIN') { return; }

@@ -17,6 +17,7 @@ A production-ready, full-stack membership and QR check-in system built for real-
 *   **Advanced Filtering:** Check-in history by date, status color, plan type, and coach.
 *   **Arabic RTL Interface:** Fully responsive UI designed for mobile phones (camera scanning) and desktop (management).
 *   **Security:** JWT authentication, rate-limiting on login, and PBKDF2 password hashing with per-user salts.
+*   **In-App Reminders Bell:** Live badge count and slide-in **Today's Reminders** panel showing members expiring soon or recently expired, with one-tap WhatsApp follow-up links.
 
 ## 🛠️ Tech Stack
 *   **Backend:** C# / ASP.NET Core 8 Web API
@@ -45,13 +46,16 @@ Strictly layered following Clean Architecture principles: `Api → Infrastructur
 <img width="467" height="765" alt="QR" src="https://github.com/user-attachments/assets/d5d9e135-5ee1-471c-b933-0cdba85646cc" />
 
 
-## coaches Stats . 
+## Coach Stats . 
 <img width="1861" height="881" alt="Coach Stats " src="https://github.com/user-attachments/assets/13229016-b1eb-47d5-af8e-7fe59a03a524" />
 
 
 ### Check-in History & Member Management
 <img width="1897" height="877" alt="History" src="https://github.com/user-attachments/assets/012c6774-8c63-478a-916c-7ac237e35686" />
 <img width="1893" height="873" alt="Members" src="https://github.com/user-attachments/assets/3a279ee7-7a21-4b7f-a679-01a69a53b91e" />
+
+### App Notification Reminders .
+<img width="512" height="232" alt="notifications reminders" src="https://github.com/user-attachments/assets/e78124ee-dfc7-415c-9a30-41e051d78597" />
 
 ## 🧠 Design Decisions
 *   **The server decides the status color.** The frontend simply displays it. This prevents tampering.
